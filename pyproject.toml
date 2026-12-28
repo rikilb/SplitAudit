@@ -1,5 +1,5 @@
 [project]
-name = "experimentguard"
+name = "splitaudit"
 version = "0.1.0"
 description = "Statistical quality checks for A/B experiments"
 requires-python = ">=3.12"

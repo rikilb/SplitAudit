@@ -1,4 +1,4 @@
-# ExperimentGuard
+# SplitAudit
 
 ## Alcance actual
 
@@ -7,7 +7,7 @@
 
 ## Stack y arquitectura
 
-- Usa Python 3.12 y `uv`, con el paquete en `src/experimentguard/`. Usa `csv` para leer el CSV y `argparse` para la CLI. Mantén las funciones estadísticas puras fuera de `cli.py`.
+- Usa Python 3.12 y `uv`, con el paquete en `src/splitaudit/`. Usa `csv` para leer el CSV y `argparse` para la CLI. Mantén las funciones estadísticas puras fuera de `cli.py`.
 - Incorpora SciPy y statsmodels al implementar los cálculos, y Pydantic y PyYAML al incorporar el protocolo. Justifica cualquier dependencia adicional antes de incorporarla.
 
 ## Forma de trabajo

@@ -1,6 +1,6 @@
 import pytest
 
-from experimentguard.metrics import conversion_rate
+from splitaudit.metrics import conversion_rate
 
 
 def test_conversion_rate_matches_reference() -> None:
