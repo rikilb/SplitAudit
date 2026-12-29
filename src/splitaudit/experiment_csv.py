@@ -1,6 +1,7 @@
 """Read and validate user-level A/B experiment data."""
 
 import csv
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,6 +23,33 @@ class ExperimentRow:
     user_id: str
     variant: str
     converted: int
+
+
+def _validated_csv_lines(lines: Iterable[str]) -> Iterator[str]:
+    """Reject NUL and bare quotes before handing unchanged lines to csv.reader."""
+    in_quotes = False
+    for line_number, line in enumerate(lines, start=1):
+        if "\x00" in line:
+            raise CsvValidationError(f"Line {line_number}: NUL character in CSV.")
+
+        # csv.reader(strict=True) still accepts quotes inside unquoted fields.
+        if in_quotes or '"' in line:
+            at_field_start = not in_quotes
+            after_quote = False
+            for character in line:
+                if character == '"':
+                    if not (in_quotes or at_field_start or after_quote):
+                        raise CsvValidationError(
+                            f"Line {line_number}: unexpected quote in an unquoted field."
+                        )
+                    in_quotes = not in_quotes
+                    # Two adjacent quotes within a quoted field represent one quote.
+                    after_quote = not in_quotes
+                    at_field_start = False
+                elif not in_quotes:
+                    at_field_start = character == ","
+                    after_quote = False
+        yield line
 
 
 def _parse_row(fields: dict[str, str], line: int) -> ExperimentRow:
@@ -54,7 +82,7 @@ def read_experiment_csv(path: str | Path) -> list[ExperimentRow]:
     variants: set[str] = set()
 
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
-        reader = csv.reader(stream, strict=True)
+        reader = csv.reader(_validated_csv_lines(stream), strict=True)
         try:
             header = next(reader, None)
             if not header:

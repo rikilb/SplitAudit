@@ -10,6 +10,15 @@ from splitaudit.srm import SRM_ALPHA, check_srm
 from splitaudit.summary import summarize_ab
 
 
+def _format_srm_p_value(p_value: float) -> str:
+    if p_value == 0:
+        return "p too small to represent"
+    displayed = f"{p_value:.4g}"
+    if float(displayed) == SRM_ALPHA:
+        displayed = str(p_value)
+    return f"p = {displayed}"
+
+
 def main(argv: list[str] | None = None) -> int:
     """Read an experiment CSV and print descriptive and exploratory results."""
     parser = argparse.ArgumentParser(
@@ -42,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     srm_status = "SRM_DETECTED" if srm.detected else "passed"
     print(
         f"SRM (expected 50/50): {srm_status} "
-        f"(p = {srm.p_value:.4g}, alpha = {SRM_ALPHA:g})."
+        f"({_format_srm_p_value(srm.p_value)}, alpha = {SRM_ALPHA:g})."
     )
     if srm.detected:
         print("Inference: blocked by SRM_DETECTED.")

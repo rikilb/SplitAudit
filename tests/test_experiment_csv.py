@@ -15,7 +15,7 @@ EXAMPLE_CSV = Path(__file__).resolve().parents[1] / "examples" / "checkout.csv"
 
 def _write_csv(tmp_path: Path, contents: str) -> Path:
     path = tmp_path / "experiment.csv"
-    path.write_text(contents, encoding="utf-8")
+    path.write_text(contents, encoding="utf-8", newline="")
     return path
 
 
@@ -37,6 +37,17 @@ def test_accept_utf8_bom_and_reordered_columns(tmp_path: Path) -> None:
     ]
 
 
+@pytest.mark.parametrize("line_break", ["\n", "\r\n"])
+def test_accept_escaped_quote_inside_multiline_id(
+    tmp_path: Path, line_break: str
+) -> None:
+    path = _write_csv(tmp_path, HEADER + f'"u1""quoted{line_break}id",A,0\nu2,B,1\n')
+
+    assert read_experiment_csv(path)[0] == ExperimentRow(
+        f'u1"quoted{line_break}id', "A", 0
+    )
+
+
 @pytest.mark.parametrize(
     ("contents", "message"),
     [
@@ -53,6 +64,9 @@ def test_accept_utf8_bom_and_reordered_columns(tmp_path: Path) -> None:
         (HEADER + "u001,A,2\n", "Line 2: converted must be 0 or 1"),
         (HEADER + "u001,A,0\nu002,A,1\n", "at least one user in each variant"),
         (HEADER + 'u001,A,"0\n', "Malformed CSV near line 2"),
+        (HEADER + 'u1,A,0\nu1",B,1\n', "Line 3: unexpected quote"),
+        (HEADER + 'u1,A,0\n"u1\x00",B,1\n', "Line 3: NUL character"),
+        (HEADER + '"u1\ncontinued",A,0\nu2",B,1\n', "Line 4: unexpected quote"),
     ],
 )
 def test_reject_invalid_csv(tmp_path: Path, contents: str, message: str) -> None:

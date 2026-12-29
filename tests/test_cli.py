@@ -1,4 +1,5 @@
 import csv
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -82,6 +83,33 @@ def test_cli_blocks_inference_when_srm_is_detected(tmp_path: Path) -> None:
     assert "95% CI" not in result.stdout
 
 
+def test_cli_preserves_p_value_below_srm_threshold(tmp_path: Path) -> None:
+    path = tmp_path / "near-threshold.csv"
+    _write_experiment_csv(path, (3_657, 365), (3_380, 371))
+
+    result = _run_cli(path)
+
+    assert result.returncode == 1
+    displayed = re.search(
+        r"SRM_DETECTED \(p = ([0-9.e+-]+), alpha = ([0-9.e+-]+)\)", result.stdout
+    )
+    assert displayed is not None
+    p_value, threshold = map(float, displayed.groups())
+    assert threshold == 0.001
+    assert 0.0009999 < p_value < threshold
+
+
+def test_cli_reports_srm_underflow_without_printing_zero(tmp_path: Path) -> None:
+    path = tmp_path / "extreme-mismatch.csv"
+    _write_experiment_csv(path, (1_900, 190), (100, 11))
+
+    result = _run_cli(path)
+
+    assert result.returncode == 1
+    assert "SRM_DETECTED (p too small to represent, alpha = 0.001)." in result.stdout
+    assert "Inference: blocked by SRM_DETECTED." in result.stdout
+
+
 def test_cli_rejects_invalid_csv_without_a_summary(tmp_path: Path) -> None:
     path = tmp_path / "invalid.csv"
     path.write_text("user_id,variant,converted\nu1,A,0\nu2,B,\n", encoding="utf-8")
@@ -91,6 +119,19 @@ def test_cli_rejects_invalid_csv_without_a_summary(tmp_path: Path) -> None:
     assert result.returncode == 1
     assert result.stdout == ""
     assert "Line 3: converted is missing" in result.stderr
+
+
+def test_cli_reports_unsupported_design_without_a_summary(tmp_path: Path) -> None:
+    path = tmp_path / "unsupported.csv"
+    path.write_text(
+        "user_id,variant,converted\nu1,A,0\nu2,B,1\nu3,C,1\n", encoding="utf-8"
+    )
+
+    result = _run_cli(path)
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert "Line 4: UNSUPPORTED_DESIGN" in result.stderr
 
 
 def test_cli_reports_missing_file(tmp_path: Path) -> None:
